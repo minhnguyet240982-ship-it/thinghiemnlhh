@@ -1,0 +1,244 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { Play, RotateCcw, PlusCircle, Activity } from 'lucide-react';
+
+export default function App() {
+  const [step, setStep] = useState(1); // 1: Initial, 2: Added CaO, 3: Reacting, 4: Finished
+  const [temperature, setTemperature] = useState(25);
+  const [time, setTime] = useState(0); // in simulated seconds
+  const [liquidOpacity, setLiquidOpacity] = useState(0.1); // 0.1 is clear water, 0.9 is milky Ca(OH)2
+
+  const timerRef = useRef(null);
+
+  // Constants
+  const START_TEMP = 25;
+  const END_TEMP = 50;
+  const TOTAL_TIME = 120; // 2 minutes in simulated seconds
+  const SIMULATION_SPEED = 10; // 1 real second = 10 simulated seconds
+
+  useEffect(() => {
+    if (step === 3) {
+      timerRef.current = setInterval(() => {
+        setTime((prevTime) => {
+          const newTime = prevTime + 1;
+          
+          // Calculate new temperature using an ease-out curve to mimic chemical reaction
+          const progress = newTime / TOTAL_TIME;
+          // Temp curve: rises quickly then slows down
+          const newTemp = START_TEMP + (END_TEMP - START_TEMP) * Math.sin(progress * (Math.PI / 2));
+          setTemperature(newTemp);
+
+          // Liquid becomes cloudy white as Ca(OH)2 forms
+          const newOpacity = 0.1 + (0.8 * progress);
+          setLiquidOpacity(newOpacity);
+
+          if (newTime >= TOTAL_TIME) {
+            clearInterval(timerRef.current);
+            setStep(4);
+            return TOTAL_TIME;
+          }
+          return newTime;
+        });
+      }, 1000 / SIMULATION_SPEED);
+    }
+
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, [step]);
+
+  const handleAddCaO = () => {
+    if (step === 1) setStep(2);
+  };
+
+  const handleStir = () => {
+    if (step === 2) setStep(3);
+  };
+
+  const handleReset = () => {
+    setStep(1);
+    setTemperature(START_TEMP);
+    setTime(0);
+    setLiquidOpacity(0.1);
+    if (timerRef.current) clearInterval(timerRef.current);
+  };
+
+  // Helper to calculate thermometer mercury height
+  // Min temp on thermometer 0, Max 100
+  const getThermometerHeight = (temp) => {
+    return `${temp}%`;
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 p-4 md:p-6 font-sans text-slate-800 flex flex-col">
+      <div className="max-w-7xl mx-auto w-full space-y-6 flex-grow">
+        
+        {/* Header / Tiêu đề */}
+        <div className="bg-white rounded-2xl shadow-sm p-6 text-center border-t-4 border-blue-600">
+          <h1 className="text-2xl md:text-3xl font-bold text-blue-900 mb-2">
+            Thí nghiệm 1: Sự thay đổi nhiệt độ khi vôi sống phản ứng với nước
+          </h1>
+          <p className="text-gray-600 text-sm md:text-base">
+            <strong>Dụng cụ & Hoá chất:</strong> Cốc chịu nhiệt 50 mL, cân, nhiệt kế, đũa thuỷ tinh, vôi sống (CaO), nước cất.
+          </p>
+        </div>
+
+        {/* 3-Column Layout: Hàng ngang khoa học */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          
+          {/* Cột 1: Bàn Thí Nghiệm (Visuals) */}
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 flex flex-col items-center relative min-h-[450px]">
+            <h2 className="text-lg font-bold text-slate-700 mb-8 w-full text-center border-b pb-3 uppercase tracking-wider">
+              Bàn Thí Nghiệm
+            </h2>
+
+            <div className="relative w-64 flex-grow flex justify-center items-end pb-8 mt-4">
+              {/* Thermometer */}
+              <div className="absolute top-0 z-10 flex flex-col items-center" style={{ transform: 'translateX(-20px)' }}>
+                <div className="w-4 h-64 bg-white/80 border-2 border-gray-300 rounded-t-full relative flex justify-center backdrop-blur-sm">
+                  <div className="absolute left-full ml-1 h-full w-4 flex flex-col justify-between py-2">
+                    <span className="text-[10px] text-gray-500 font-bold leading-none">- 100</span>
+                    <span className="text-[10px] text-gray-500 font-bold leading-none">- 80</span>
+                    <span className="text-[10px] text-gray-500 font-bold leading-none">- 60</span>
+                    <span className="text-[10px] text-gray-500 font-bold leading-none">- 40</span>
+                    <span className="text-[10px] text-gray-500 font-bold leading-none">- 20</span>
+                    <span className="text-[10px] text-gray-500 font-bold leading-none">- 0</span>
+                  </div>
+                  <div className="absolute bottom-0 w-2 bg-red-500 transition-all duration-300 rounded-t-full" 
+                       style={{ height: getThermometerHeight(temperature) }}></div>
+                </div>
+                <div className="w-8 h-8 bg-red-500 rounded-full border-2 border-gray-300 -mt-2 z-20"></div>
+              </div>
+
+              {/* Beaker */}
+              <div className="relative z-0 w-40 h-40 border-4 border-t-0 border-gray-400 rounded-b-xl bg-white/40 shadow-inner overflow-hidden flex items-end">
+                <div 
+                  className="w-full transition-all duration-300 relative"
+                  style={{ 
+                    height: '60%', 
+                    backgroundColor: `rgba(240, 245, 255, ${liquidOpacity})`,
+                    boxShadow: `inset 0 -10px 20px rgba(255, 255, 255, ${liquidOpacity})`
+                  }}
+                >
+                  {step === 2 && (
+                    <div className="absolute bottom-0 w-full h-4 bg-gray-200/80 rounded-b-lg"></div>
+                  )}
+                  {step === 3 && (
+                    <div className="absolute inset-0 flex items-center justify-center opacity-50">
+                      <div className="w-20 h-20 border-4 border-white border-t-transparent rounded-full animate-spin"></div>
+                    </div>
+                  )}
+                </div>
+                
+                <div className="absolute top-4 right-2 text-[10px] text-gray-400">50 mL -</div>
+                <div className="absolute top-12 right-2 text-[10px] text-gray-400">40 mL -</div>
+                <div className="absolute top-20 right-2 text-[10px] text-gray-400">25 mL -</div>
+              </div>
+
+              {/* Magnifying Glass Effect */}
+              <div className="absolute top-24 -right-4 w-20 h-20 bg-white border-4 border-gray-300 rounded-full shadow-lg flex items-center justify-center z-30">
+                 <div className="text-2xl font-bold text-red-600">
+                   {temperature.toFixed(0)}°
+                 </div>
+                 <div className="absolute w-8 h-0.5 bg-gray-400 -left-8 rotate-12 origin-left"></div>
+              </div>
+            </div>
+          </div>
+
+          {/* Cột 2: Bảng Điều Khiển & Dữ Liệu (Controls & Dashboard) */}
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 flex flex-col">
+            <h2 className="text-lg font-bold text-slate-700 mb-6 w-full text-center border-b pb-3 uppercase tracking-wider">
+              Dữ Liệu & Điều Khiển
+            </h2>
+            
+            {/* Monitor Displays */}
+            <div className="grid grid-cols-2 gap-4 mb-8">
+              <div className="bg-slate-50 rounded-xl p-4 flex flex-col items-center justify-center border border-slate-200 shadow-inner">
+                <span className="text-xs text-slate-500 font-bold uppercase tracking-widest mb-2">Nhiệt độ</span>
+                <span className={`text-4xl font-bold font-mono transition-colors duration-300 ${temperature > 35 ? 'text-red-600' : 'text-blue-600'}`}>
+                  {temperature.toFixed(1)}°C
+                </span>
+              </div>
+              <div className="bg-slate-50 rounded-xl p-4 flex flex-col items-center justify-center border border-slate-200 shadow-inner">
+                <span className="text-xs text-slate-500 font-bold uppercase tracking-widest mb-2">Thời gian</span>
+                <span className="text-4xl font-bold font-mono text-slate-800">
+                  {Math.floor(time / 60).toString().padStart(2, '0')}:{(time % 60).toString().padStart(2, '0')}
+                </span>
+              </div>
+            </div>
+
+            {/* Buttons */}
+            <div className="space-y-3 flex-grow">
+              <button 
+                onClick={handleAddCaO}
+                disabled={step !== 1}
+                className={`w-full flex items-center justify-center py-3 px-4 rounded-xl font-bold transition-all ${
+                  step === 1 
+                    ? 'bg-blue-600 text-white hover:bg-blue-700 shadow-md hover:-translate-y-0.5' 
+                    : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                }`}
+              >
+                <PlusCircle className="w-5 h-5 mr-2" />
+                1. Thêm 5g Vôi sống (CaO)
+              </button>
+
+              <button 
+                onClick={handleStir}
+                disabled={step !== 2}
+                className={`w-full flex items-center justify-center py-3 px-4 rounded-xl font-bold transition-all ${
+                  step === 2 
+                    ? 'bg-amber-500 text-white hover:bg-amber-600 shadow-md hover:-translate-y-0.5' 
+                    : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                }`}
+              >
+                <Activity className="w-5 h-5 mr-2" />
+                2. Khuấy đều & Bấm giờ
+              </button>
+            </div>
+            
+            {/* Status / Log */}
+            <div className="mt-6 p-4 bg-slate-800 rounded-xl border border-slate-700 shadow-inner text-sm text-green-400 font-mono min-h-[80px] flex items-center justify-center text-center">
+              {step === 1 && "> Đang chờ: Cốc chứa 25mL nước cất (25°C)."}
+              {step === 2 && "> Đã thêm CaO. Phản ứng chưa xảy ra mạnh. Cần khuấy đều."}
+              {step === 3 && "> ĐANG PHẢN ỨNG: CaO + H₂O → Ca(OH)₂ + Nhiệt lượng. Nhiệt độ đang tăng..."}
+              {step === 4 && "> HOÀN TẤT: Tạo thành dung dịch Ca(OH)₂ đục. Nhiệt độ đạt cực đại."}
+            </div>
+
+            {/* Reset Button */}
+            <button 
+                onClick={handleReset}
+                className="w-full mt-4 flex items-center justify-center py-3 px-4 rounded-xl font-bold text-slate-600 bg-white border-2 border-slate-200 hover:bg-slate-50 transition-colors"
+              >
+                <RotateCcw className="w-5 h-5 mr-2" />
+                Làm sạch cốc & Thử lại
+            </button>
+          </div>
+
+          {/* Cột 3: Tiến Trình (Instructions) */}
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 flex flex-col">
+            <h2 className="text-lg font-bold text-slate-700 mb-6 w-full text-center border-b pb-3 uppercase tracking-wider">
+              Tiến Trình Thực Hiện
+            </h2>
+            
+            <ul className="space-y-4 flex-grow">
+              <li className={`p-4 rounded-xl border-2 transition-all duration-300 ${step === 1 ? 'border-blue-500 bg-blue-50 shadow-sm' : 'border-transparent bg-slate-50'}`}>
+                <div className="font-bold text-blue-800 mb-1">Bước 1: Chuẩn bị</div>
+                <div className="text-sm text-slate-600">Cho khoảng 25 mL nước cất vào cốc chịu nhiệt, đặt bầu nhiệt kế vào trong lòng chất lỏng, ghi nhận giá trị ban đầu.</div>
+              </li>
+              
+              <li className={`p-4 rounded-xl border-2 transition-all duration-300 ${(step === 2 || step === 3) ? 'border-amber-500 bg-amber-50 shadow-sm' : 'border-transparent bg-slate-50'}`}>
+                <div className="font-bold text-amber-800 mb-1">Bước 2: Phản ứng</div>
+                <div className="text-sm text-slate-600">Cân khoảng 5 g CaO. Cho nhanh CaO vào cốc, bắt đầu bấm giờ và ghi nhận nhiệt độ, đồng thời dùng đũa thuỷ tinh khuấy nhẹ.</div>
+              </li>
+              
+              <li className={`p-4 rounded-xl border-2 transition-all duration-300 ${step === 4 ? 'border-emerald-500 bg-emerald-50 shadow-sm' : 'border-transparent bg-slate-50'}`}>
+                <div className="font-bold text-emerald-800 mb-1">Bước 3: Ghi nhận kết quả</div>
+                <div className="text-sm text-slate-600">Ghi nhận giá trị nhiệt độ sau khoảng 2 phút (chạm mức ~50°C) và sự thay đổi trạng thái của dung dịch.</div>
+              </li>
+            </ul>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  );
+}
